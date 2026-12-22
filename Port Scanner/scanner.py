@@ -6,23 +6,18 @@ import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from tkinter import ttk, messagebox, filedialog
 
-# ---------------------------
-# Service Map (extend freely)
-# ---------------------------
+
 COMMON_PORTS = {
     21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS',
     80: 'HTTP', 110: 'POP3', 143: 'IMAP', 443: 'HTTPS',
     3306: 'MySQL', 3389: 'RDP', 5900: 'VNC', 8080: 'HTTP-Alt'
 }
 
-# Keep this below the OS file-descriptor limit (macOS default is ~256).
+
 DEFAULT_MAX_WORKERS = 150
 PROGRESS_EVERY = 50
 
 
-# ---------------------------
-# Scanner Worker
-# ---------------------------
 class PortScanner:
     """Scans a TCP port range. Results are reported through result_queue.
 
@@ -47,7 +42,7 @@ class PortScanner:
 
         self.total_ports = max(0, end_port - start_port + 1)
         self.scanned_count = 0
-        self.open_ports = []            # list[(port, service)]
+        self.open_ports = []            
         self.errors = 0
         self._lock = threading.Lock()
         self.result_queue = queue.Queue()
@@ -64,7 +59,7 @@ class PortScanner:
         if self._stop_event.is_set():
             return
         try:
-            # 'with' guarantees the socket is closed even if connect_ex raises
+           
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 s.settimeout(self.timeout)
                 if s.connect_ex((self.ip, port)) == 0:
@@ -77,7 +72,7 @@ class PortScanner:
                 self.errors += 1
             self.result_queue.put(('error', port, str(e)))
         finally:
-            # Read the counter inside the lock so progress values stay consistent
+           
             with self._lock:
                 self.scanned_count += 1
                 count = self.scanned_count
@@ -100,15 +95,12 @@ class PortScanner:
                     if self._stop_event.is_set():
                         break
                     executor.submit(self._scan_port, port)
-            # leaving the 'with' block waits for all submitted tasks to finish
+            
         finally:
-            # Always sent last, so the GUI knows exactly when the scan is over
+            
             self.result_queue.put(('done', self._stop_event.is_set(), None))
 
 
-# ---------------------------
-# Tkinter GUI (minimal inputs)
-# ---------------------------
 class ScannerGUI(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -127,7 +119,7 @@ class ScannerGUI(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.on_close)
 
     def _build_ui(self):
-        # --- Top Frame: Inputs (Only 3 fields) ---
+       
         frm_top = ttk.LabelFrame(self, text="Scan Settings")
         frm_top.pack(fill="x", padx=10, pady=10)
 
@@ -160,7 +152,7 @@ class ScannerGUI(tk.Tk):
         for i in range(6):
             frm_top.grid_columnconfigure(i, weight=1)
 
-        # --- Progress / Status ---
+       
         frm_status = ttk.LabelFrame(self, text="Status")
         frm_status.pack(fill="x", padx=10, pady=(0, 10))
 
@@ -175,7 +167,7 @@ class ScannerGUI(tk.Tk):
         self.progress = ttk.Progressbar(frm_status, orient="horizontal", mode="determinate")
         self.progress.pack(fill="x", padx=10, pady=(0, 10))
 
-        # --- Results (text + both scrollbars live in the same frame) ---
+        
         frm_results = ttk.LabelFrame(self, text="Open Ports")
         frm_results.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         frm_results.grid_rowconfigure(0, weight=1)
@@ -192,7 +184,7 @@ class ScannerGUI(tk.Tk):
 
         self.txt_results.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
 
-        # --- Bottom Buttons ---
+       
         frm_bottom = ttk.Frame(self)
         frm_bottom.pack(fill="x", padx=10, pady=(0, 12))
 
@@ -202,9 +194,7 @@ class ScannerGUI(tk.Tk):
         self.btn_save = ttk.Button(frm_bottom, text="Save Results", command=self.save_results, state="disabled")
         self.btn_save.pack(side="right")
 
-    # -----------------------
-    # Control Handlers
-    # -----------------------
+   
     def start_scan(self):
         if self.scanning:
             messagebox.showinfo("Scanner", "A scan is already running.")
@@ -226,7 +216,7 @@ class ScannerGUI(tk.Tk):
             messagebox.showerror("Input Error", "Port range must be within 1–65535 and start ≤ end.")
             return
 
-        # Internal defaults (not shown in UI)
+        
         self.scanner = PortScanner(target, start_port, end_port,
                                    timeout=0.5, max_workers=DEFAULT_MAX_WORKERS)
 
@@ -246,7 +236,7 @@ class ScannerGUI(tk.Tk):
         self.var_status.set("Scanning...")
         self.update_elapsed()
 
-        # DNS resolution happens inside run(), off the UI thread
+        
         self.scanner_thread = threading.Thread(target=self.scanner.run, daemon=True)
         self.scanner_thread.start()
 
@@ -297,9 +287,7 @@ class ScannerGUI(tk.Tk):
             self.scanner.stop()
         self.destroy()
 
-    # -----------------------
-    # UI Helpers
-    # -----------------------
+    
     def append_text(self, text):
         self.txt_results.insert(tk.END, text)
         self.txt_results.see(tk.END)
@@ -334,13 +322,12 @@ class ScannerGUI(tk.Tk):
                     messagebox.showerror("Resolution Error", a)
                 elif msg_type == 'done':
                     finished, stopped = True, a
-                # 'error' messages are counted in scanner.errors and reported at the end
+                
         except queue.Empty:
             pass
 
         if not finished:
-            # Keep polling until 'done' is actually received (not until the thread dies),
-            # so no results are ever lost at the end of a scan.
+           
             self.after(self.poll_after_ms, self.poll_results)
             return
 
